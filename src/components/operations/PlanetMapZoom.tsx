@@ -16,7 +16,7 @@ const STEP = 1.25;
 const BUTTON_CLASS =
   'inline-flex min-h-[44px] min-w-[44px] items-center justify-center border border-military-steel/50 px-3 font-ibm-mono text-sm text-military-sand transition-colors hover:border-military-amber hover:text-military-amber touch-manipulation';
 
-const HINT = 'колесо · перетаскивание · щипок';
+const HINT = 'Приближайте колесом мыши или щипком, двигайте карту перетаскиванием.';
 
 interface PlanetMapZoomProps {
   src: string;
@@ -214,10 +214,8 @@ export default function PlanetMapZoom({ src, alt, width, height }: PlanetMapZoom
         >
           Сброс
         </button>
-        <span className="ml-auto font-ibm-mono text-[10px] uppercase tracking-[0.2em] text-military-taupe">
-          {HINT}
-        </span>
       </div>
+      <p className="mt-2 font-oswald text-sm leading-relaxed text-military-taupe">{HINT}</p>
     </div>
   );
 }

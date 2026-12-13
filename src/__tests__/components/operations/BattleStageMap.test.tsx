@@ -56,4 +56,12 @@ describe('BattleStageMap', () => {
       'Туман: стрельба дальше 30 см запрещена',
     );
   });
+
+  it('этапы без карты помечены пунктиром — видно, где кампания сейчас', () => {
+    render(<BattleStageMap operation={operation} />);
+
+    expect(screen.getByTestId('stage-tab-1')).not.toHaveClass('border-dashed');
+    expect(screen.getByTestId('stage-tab-3')).toHaveClass('border-dashed');
+    expect(screen.getByTestId('stage-tab-6')).toHaveClass('border-dashed');
+  });
 });

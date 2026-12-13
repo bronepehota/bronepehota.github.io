@@ -2,14 +2,22 @@
 
 import { useState } from 'react';
 import { GitHubPagesImage } from '@/components/GitHubPagesImage';
+import TacticalFrame from '@/components/tournaments/TacticalFrame';
 import type { Operation, OperationStage } from '@/lib/operation-types';
 
 interface BattleStageMapProps {
   operation: Operation;
 }
 
-const TAB_CLASS =
-  'min-h-[44px] px-3 border border-military-steel/50 font-ibm-mono text-xs uppercase tracking-[0.15em] text-military-taupe hover:border-military-steel hover:text-military-sand aria-selected:border-military-amber aria-selected:text-military-amber transition-colors touch-manipulation';
+const TAB_BASE =
+  'min-h-[44px] px-3 border font-ibm-mono text-xs uppercase tracking-[0.15em] transition-colors touch-manipulation';
+/** Этап с картой. */
+const TAB_OPEN =
+  'border-military-steel/50 text-military-taupe hover:border-military-steel hover:text-military-sand';
+/** Этап ещё не наступил (карты нет) — пунктир: видно, где кампания сейчас. */
+const TAB_PENDING =
+  'border-dashed border-military-steel/40 text-military-taupe/60 hover:border-military-steel/70 hover:text-military-taupe';
+const TAB_ACTIVE = 'aria-selected:border-military-amber aria-selected:text-military-amber';
 
 /**
  * Карта боевых действий выбранного этапа + переключатель этапов под ней.
@@ -32,6 +40,7 @@ export default function BattleStageMap({ operation }: BattleStageMapProps) {
         aria-labelledby={`stage-tab-${stageId}`}
         className="mt-4"
       >
+        {/* Та же пропорция, что у карты (5:3): вкладки под ней не прыгают при переключении этапа. */}
         {stage?.map ? (
           <GitHubPagesImage
             data-testid="battle-map-image"
@@ -42,12 +51,14 @@ export default function BattleStageMap({ operation }: BattleStageMapProps) {
             className="block h-auto w-full border border-military-steel/40"
           />
         ) : (
-          <p
-            data-testid="stage-pending"
-            className="border border-dashed border-military-steel/50 bg-military-charcoal/40 px-5 py-14 text-center font-oswald text-lg md:text-xl text-military-amber"
-          >
-            {operation.timeMachineMessage}
-          </p>
+          <TacticalFrame stripes className="flex aspect-[5/3] items-center justify-center px-5">
+            <p
+              data-testid="stage-pending"
+              className="text-center font-oswald text-lg md:text-xl text-military-amber"
+            >
+              {operation.timeMachineMessage}
+            </p>
+          </TacticalFrame>
         )}
       </div>
 
@@ -62,7 +73,7 @@ export default function BattleStageMap({ operation }: BattleStageMapProps) {
             aria-controls="battle-stage-panel"
             data-testid={`stage-tab-${s.id}`}
             onClick={() => setStageId(s.id)}
-            className={TAB_CLASS}
+            className={`${TAB_BASE} ${s.map ? TAB_OPEN : TAB_PENDING} ${TAB_ACTIVE}`}
           >
             {s.label}
           </button>
