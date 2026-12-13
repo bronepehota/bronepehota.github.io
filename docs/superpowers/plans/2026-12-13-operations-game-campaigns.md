@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-13-operations-game-campaigns-design.md` — читать вместе с планом. Тексты кампании берутся из Приложений А/Б спеки.
 
+**При исполнении добавлен шаг 10b** (дизайн-полировка по чек-листу `frontend-design`, после задачи 10): +1 юнит-тест, итог — 45.
+
 **План проверен прогоном** (одноразовый worktree, 2026-12-13): код задач 1–10 извлечён из этого файла и прогнан — `tsc` чист, 44 юнит-теста зелёные, линт чист, 11/11 e2e на дев-сервере. Ожидаемые числа в шагах — из этого прогона.
 
 ## Global Constraints
@@ -2378,6 +2380,146 @@ git show --stat --format= HEAD   # 3 файла
 
 ---
 
+### Task 10b: Дизайн-полировка (добавлено при исполнении)
+
+**Why:** по CLAUDE.md новые страницы проходят навык `frontend-design`; его чек-лист прогнан по собранным экранам — три правки ниже, всё остальное в этих файлах не менять.**Files:**
+- Modify: `src/components/operations/BattleStageMap.tsx`
+- Modify: `src/components/operations/PlanetMapZoom.tsx`
+- Test: `src/__tests__/components/operations/BattleStageMap.test.tsx` (добавить один `it`)
+
+## Что меняется и почему
+
+1. **Вкладки этапов кодируют состояние.** Этапы — настоящая последовательность, и в данных
+   у каждого есть состояние (`map`: карта есть / `null` — ещё не наступил). Сейчас все
+   вкладки выглядят одинаково. Этапы без карты получают пунктирную рамку и более тихий
+   текст — видно, где кампания находится, без клика.
+2. **Плашка «машина времени»** — самый характерный момент страницы, а нарисована как типовая
+   «пустышка» (пунктирная рамка). Заменяется на поле с диагональной штриховкой и угловыми
+   скобками сайта (`TacticalFrame stripes`) — и, главное, той же пропорции 5:3, что карта:
+   сейчас при клике на «ненаступивший» этап плашка ниже карты, и вкладки прыгают вверх.
+3. **Подсказка под картой планеты** — «колесо · перетаскивание · щипок»: строка через средние
+   точки, капсом с разрядкой — штамп из чек-листа навыка. Заменяется обычным предложением.
+
+## Шаг 1. Добавить падающий тест
+
+В `src/__tests__/components/operations/BattleStageMap.test.tsx`, внутрь `describe('BattleStageMap', …)`,
+последним блоком:
+
+```tsx
+  it('этапы без карты помечены пунктиром — видно, где кампания сейчас', () => {
+    render(<BattleStageMap operation={operation} />);
+
+    expect(screen.getByTestId('stage-tab-1')).not.toHaveClass('border-dashed');
+    expect(screen.getByTestId('stage-tab-3')).toHaveClass('border-dashed');
+    expect(screen.getByTestId('stage-tab-6')).toHaveClass('border-dashed');
+  });
+```
+
+Run: `npx jest src/__tests__/components/operations/BattleStageMap.test.tsx`
+Expected: FAIL — 1 failed (у `stage-tab-3` нет класса `border-dashed`), 4 passed.
+
+## Шаг 2. `BattleStageMap.tsx`
+
+2a. Импорт — добавить строку после импорта `GitHubPagesImage`:
+
+```tsx
+import TacticalFrame from '@/components/tournaments/TacticalFrame';
+```
+
+2b. Заменить константу `TAB_CLASS` (всю, дословно) на четыре:
+
+было:
+```tsx
+const TAB_CLASS =
+  'min-h-[44px] px-3 border border-military-steel/50 font-ibm-mono text-xs uppercase tracking-[0.15em] text-military-taupe hover:border-military-steel hover:text-military-sand aria-selected:border-military-amber aria-selected:text-military-amber transition-colors touch-manipulation';
+```
+стало:
+```tsx
+const TAB_BASE =
+  'min-h-[44px] px-3 border font-ibm-mono text-xs uppercase tracking-[0.15em] transition-colors touch-manipulation';
+/** Этап с картой. */
+const TAB_OPEN =
+  'border-military-steel/50 text-military-taupe hover:border-military-steel hover:text-military-sand';
+/** Этап ещё не наступил (карты нет) — пунктир: видно, где кампания сейчас. */
+const TAB_PENDING =
+  'border-dashed border-military-steel/40 text-military-taupe/60 hover:border-military-steel/70 hover:text-military-taupe';
+const TAB_ACTIVE = 'aria-selected:border-military-amber aria-selected:text-military-amber';
+```
+
+2c. У кнопки вкладки заменить `className={TAB_CLASS}` на:
+
+```tsx
+            className={`${TAB_BASE} ${s.map ? TAB_OPEN : TAB_PENDING} ${TAB_ACTIVE}`}
+```
+
+2d. Плашку (ветка `) : (` элемента `stage?.map ? … : …`) заменить целиком:
+
+было:
+```tsx
+          <p
+            data-testid="stage-pending"
+            className="border border-dashed border-military-steel/50 bg-military-charcoal/40 px-5 py-14 text-center font-oswald text-lg md:text-xl text-military-amber"
+          >
+            {operation.timeMachineMessage}
+          </p>
+```
+стало:
+```tsx
+          {/* Та же пропорция, что у карты (5:3): вкладки под ней не прыгают при переключении этапа. */}
+          <TacticalFrame stripes className="flex aspect-[5/3] items-center justify-center px-5">
+            <p
+              data-testid="stage-pending"
+              className="text-center font-oswald text-lg md:text-xl text-military-amber"
+            >
+              {operation.timeMachineMessage}
+            </p>
+          </TacticalFrame>
+```
+
+`data-testid="stage-pending"` и текст плашки не меняются — на них опираются e2e и существующий юнит-тест.
+
+## Шаг 3. `PlanetMapZoom.tsx`
+
+3a. Константу:
+
+было: `const HINT = 'колесо · перетаскивание · щипок';`
+стало: `const HINT = 'Приближайте колесом мыши или щипком, двигайте карту перетаскиванием.';`
+
+3b. В блоке кнопок удалить `<span className="ml-auto font-ibm-mono text-[10px] uppercase tracking-[0.2em] text-military-taupe">{HINT}</span>`
+(вместе с ним) и сразу **после закрывающего `</div>` этого блока** добавить:
+
+```tsx
+      <p className="mt-2 font-oswald text-sm leading-relaxed text-military-taupe">{HINT}</p>
+```
+
+## Шаг 4. Проверка
+
+```bash
+npx jest src/__tests__/components/operations/BattleStageMap.test.tsx src/__tests__/components/operations/PlanetMapZoom.test.tsx
+npm run type-check
+npx next lint --file src/components/operations/BattleStageMap.tsx --file src/components/operations/PlanetMapZoom.tsx --file src/__tests__/components/operations/BattleStageMap.test.tsx
+```
+
+Expected: BattleStageMap 5 passed, PlanetMapZoom 4 passed; type-check и линт чистые.
+
+## Шаг 5. Коммит
+
+```bash
+git add src/components/operations/BattleStageMap.tsx src/components/operations/PlanetMapZoom.tsx src/__tests__/components/operations/BattleStageMap.test.tsx
+git commit -m "style(operations): этапы — пунктир для ненаступивших, плашка без прыжка вёрстки, подсказка карты предложением
+
+Дизайн-полировка по чек-листу frontend-design: состояние этапов видно из данных,
+плашка «машина времени» той же пропорции, что карта (вкладки не прыгают),
+подсказка зума — обычным предложением вместо строки через средние точки.
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>"
+git show --stat --format= HEAD   # 3 файла
+```
+
+Примечание контроллера: JSX-комментарий в «стало» для плашки нельзя ставить первой строкой внутри ветки `) : (` тернарника (контекст выражения) — он ставится строкой выше, в JSX-потомках панели, сразу перед условием. Так и сделано в коммите `6aa00cb`.
+
+---
+
 ### Task 11: E2E — operations.spec.ts
 
 **Files:**
@@ -2740,7 +2882,7 @@ new:
 npm run validate
 ```
 
-Expected: `type-check` без ошибок, `lint` без ошибок и предупреждений от новых файлов, все юнит-тесты зелёные. Новые юнит-тесты: 10 (registry) + 7 (content) + 3 (meta + охрана sitemap) + 10 (map-zoom) + 2 (hub) + 4 (stage map) + 1 (shell) + 4 (zoom) + 3 (table) = **44**.
+Expected: `type-check` без ошибок, `lint` без ошибок и предупреждений от новых файлов, все юнит-тесты зелёные. Новые юнит-тесты: 10 (registry) + 7 (content) + 3 (meta + охрана sitemap) + 10 (map-zoom) + 2 (hub) + 5 (stage map) + 1 (shell) + 4 (zoom) + 3 (table) = **45**.
 
 - [ ] **Step 5: Сверить, что в ветке нет лишнего**
 
