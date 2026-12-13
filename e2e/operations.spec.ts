@@ -182,6 +182,10 @@ test.describe('Игровые Кампании: участники', () => {
 });
 
 test.describe('Игровые Кампании: скрыто до запуска', () => {
+  test.beforeEach(async ({ page }) => {
+    await clearStorage(page);
+  });
+
   test('на лендинге нет входа в раздел', async ({ page }) => {
     await page.goto('/');
     await page.waitForLoadState('networkidle');
@@ -189,6 +193,12 @@ test.describe('Игровые Кампании: скрыто до запуска
     await expect(page.locator('a[href^="/operations"]')).toHaveCount(0);
   });
 
+  test('все пять страниц раздела закрыты от индексации', async ({ page }) => {
+    for (const path of ['/operations', CERBER, `${CERBER}/rules`, `${CERBER}/map`, `${CERBER}/players`]) {
+      await page.goto(path);
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    }
+  });
 });
 
 test.describe('Игровые Кампании — mobile viewport', () => {

@@ -41,10 +41,10 @@ export default function ParticipantsTable({ participants, rulesHref }: Participa
       <table data-testid="participants-table" className="w-full border-collapse font-ibm-mono text-sm">
         <thead>
           <tr className="border-b-2 border-military-steel/40 text-left text-[10px] uppercase tracking-[0.2em] text-military-taupe">
-            <th className="py-2 pr-2 font-normal">Игрок</th>
-            <th className="py-2 pr-2 font-normal">Боёв сыграно</th>
-            <th className="py-2 pr-2 font-normal">Чаще побеждал за</th>
-            <th className="py-2 font-normal hidden md:table-cell">*Примечание</th>
+            <th scope="col" className="py-2 pr-2 font-normal">Игрок</th>
+            <th scope="col" className="py-2 pr-2 font-normal">Боёв сыграно</th>
+            <th scope="col" className="py-2 pr-2 font-normal">Чаще побеждал за</th>
+            <th scope="col" className="py-2 font-normal hidden md:table-cell">*Примечание</th>
           </tr>
         </thead>
         <tbody>

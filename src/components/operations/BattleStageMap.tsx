@@ -51,7 +51,7 @@ export default function BattleStageMap({ operation }: BattleStageMapProps) {
             className="block h-auto w-full border border-military-steel/40"
           />
         ) : (
-          <TacticalFrame stripes className="flex aspect-[5/3] items-center justify-center px-5">
+          <TacticalFrame stripes className="flex aspect-[5/3] items-center justify-center overflow-hidden px-5">
             <p
               data-testid="stage-pending"
               className="text-center font-oswald text-lg md:text-xl text-military-amber"

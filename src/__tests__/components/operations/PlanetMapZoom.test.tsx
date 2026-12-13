@@ -9,6 +9,7 @@ const PROPS = {
   height: 1800,
 };
 const transform = () => screen.getByTestId('planet-map-image').getAttribute('style') ?? '';
+const scaleOf = () => Number(/scale\(([^)]+)\)/.exec(transform())![1]);
 
 beforeAll(() => {
   // Рамка карты 800×450: компонент меряет её через getBoundingClientRect (jsdom отдаёт нули).
@@ -57,5 +58,36 @@ describe('PlanetMapZoom', () => {
     await user.click(screen.getByTestId('map-zoom-reset'));
 
     expect(transform()).toContain('translate(0px, 0px) scale(1)');
+  });
+
+  it('трекпад: много мелких событий дают тот же зум, что один щелчок мыши', () => {
+    render(<PlanetMapZoom {...PROPS} />);
+    const frame = screen.getByTestId('planet-map-frame');
+
+    // жест трекпада: четыре события по −25 px вместо одного по −100 px
+    for (let i = 0; i < 4; i += 1) {
+      fireEvent.wheel(frame, { clientX: 400, clientY: 225, deltaY: -25 });
+    }
+
+    expect(scaleOf()).toBeCloseTo(1.25, 10);
+  });
+
+  it('горизонтальная прокрутка (deltaY = 0) не меняет масштаб', async () => {
+    const user = userEvent.setup();
+    render(<PlanetMapZoom {...PROPS} />);
+    await user.click(screen.getByTestId('map-zoom-in'));
+    expect(scaleOf()).toBe(1.25);
+
+    fireEvent.wheel(screen.getByTestId('planet-map-frame'), { clientX: 400, clientY: 225, deltaX: 40, deltaY: 0 });
+
+    expect(scaleOf()).toBe(1.25);
+  });
+
+  it('deltaMode = 1 (строки, Firefox): строка считается за 16 px', () => {
+    render(<PlanetMapZoom {...PROPS} />);
+
+    fireEvent.wheel(screen.getByTestId('planet-map-frame'), { clientX: 400, clientY: 225, deltaY: -3, deltaMode: 1 });
+
+    expect(scaleOf()).toBeCloseTo(Math.pow(1.25, 0.48), 12);
   });
 });

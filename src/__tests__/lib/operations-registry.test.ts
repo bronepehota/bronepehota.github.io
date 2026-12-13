@@ -108,3 +108,16 @@ describe('operations-registry', () => {
     );
   });
 });
+
+describe('operations-registry: целостность сида (JSON правят руками на каждом этапе)', () => {
+  it('id этапов уникальны, defaultStageId ведёт на этап с картой, стороны участников допустимы', () => {
+    for (const operation of getAllOperations()) {
+      const ids = operation.stages.map((s) => s.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(getStage(operation, operation.defaultStageId)?.map).toBeTruthy();
+      for (const participant of operation.participants) {
+        expect(['polaris', 'protectorate', 'draw']).toContain(participant.side);
+      }
+    }
+  });
+});

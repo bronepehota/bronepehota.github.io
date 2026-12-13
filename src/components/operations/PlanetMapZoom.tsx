@@ -76,12 +76,17 @@ export default function PlanetMapZoom({ src, alt, width, height }: PlanetMapZoom
     const frame = frameRef.current;
     if (!frame) return;
     const onWheel = (e: WheelEvent) => {
+      if (e.deltaY === 0) return; // горизонтальная прокрутка — не зум
       e.preventDefault();
       const rect = frame.getBoundingClientRect();
+      // Мышь шлёт одно событие на «щелчок» (≈100 px), трекпад — десятки мелких:
+      // непрерывный множитель, чтобы жест трекпада не прыгал к потолку. Строки
+      // (deltaMode = 1, Firefox) считаем за 16 px.
+      const delta = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
       setView((v) =>
         zoomAround(
           v,
-          e.deltaY < 0 ? v.scale * STEP : v.scale / STEP,
+          v.scale * Math.pow(STEP, -delta / 100),
           { x: e.clientX - rect.left, y: e.clientY - rect.top },
           { width: rect.width, height: rect.height },
         ),
