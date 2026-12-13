@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-13-operations-game-campaigns-design.md` — читать вместе с планом. Тексты кампании берутся из Приложений А/Б спеки.
 
-**При исполнении добавлен шаг 10b** (дизайн-полировка по чек-листу `frontend-design`, после задачи 10): +1 юнит-тест, итог — 45.
+**При исполнении добавлены шаги 10b и 13** (10b — дизайн-полировка по чек-листу `frontend-design` после задачи 10; 13 — волна правок по финальному ревью ветки): итог — 49 юнит-тестов и 12 e2e.
 
 **План проверен прогоном** (одноразовый worktree, 2026-12-13): код задач 1–10 извлечён из этого файла и прогнан — `tsc` чист, 44 юнит-теста зелёные, линт чист, 11/11 e2e на дев-сервере. Ожидаемые числа в шагах — из этого прогона.
 
@@ -2527,7 +2527,7 @@ git show --stat --format= HEAD   # 3 файла
 
 **Interfaces:**
 - Consumes: все страницы Tasks 6–10; хелпер `clearStorage` (`./helpers/setup`); на лендинге — отсутствие ссылок на раздел (Global Constraints).
-- Produces: 11 тестов (2 хаб, 3 кампания, 2 карта, 1 участники, 1 «скрыто до запуска», 2 мобайл).
+- Produces: 11 тестов (2 хаб, 3 кампания, 2 карта, 1 участники, 1 «скрыто до запуска», 2 мобайл). (после Task 13 — 12: добавлен тест `noindex`).
 
 `/sitemap.xml` HTTP-ом не проверяем: в `next dev` при `output: 'export'` metadata-роут отдаёт 500 (та же среда и в CI). Охрана «раздела нет в sitemap» — юнит-тест в Task 4.
 
@@ -2802,7 +2802,7 @@ Expected: везде `200`.
 npx playwright test e2e/operations.spec.ts
 ```
 
-Expected: `11 passed`.
+Expected: `11 passed` (после Task 13 — `12 passed`).
 
 ```bash
 # 4) Остановить свой дев-сервер (шаблон [n]ext — чтобы pkill не убил собственный шелл):
@@ -2873,7 +2873,7 @@ old:
 new:
 ```
 | Campaigns (Хроники войн) | `campaigns.spec.ts` | 3 |
-| Game campaigns (Игровые Кампании) | `operations.spec.ts` | 11 |
+| Game campaigns (Игровые Кампании) | `operations.spec.ts` | 12 |
 ```
 
 - [ ] **Step 4: Финальная проверка**
@@ -2882,7 +2882,7 @@ new:
 npm run validate
 ```
 
-Expected: `type-check` без ошибок, `lint` без ошибок и предупреждений от новых файлов, все юнит-тесты зелёные. Новые юнит-тесты: 10 (registry) + 7 (content) + 3 (meta + охрана sitemap) + 10 (map-zoom) + 2 (hub) + 5 (stage map) + 1 (shell) + 4 (zoom) + 3 (table) = **45**.
+Expected: `type-check` без ошибок, `lint` без ошибок и предупреждений от новых файлов, все юнит-тесты зелёные. Новые юнит-тесты: 11 (registry) + 7 (content) + 3 (meta + охрана sitemap) + 10 (map-zoom) + 2 (hub) + 5 (stage map) + 1 (shell) + 7 (zoom) + 3 (table) = **49** (после Task 13; на момент задачи — 45).
 
 - [ ] **Step 5: Сверить, что в ветке нет лишнего**
 
@@ -2905,12 +2905,344 @@ git show --stat --format= HEAD   # 1 файл
 
 ---
 
+### Task 13: Волна правок по финальному ревью (добавлено при исполнении)
+
+Финальное ревью всей ветки вернуло «к слиянию — с правками». Здесь — всё, что решено чинить,
+одной волной. Ничего кроме перечисленного не менять.
+
+**Files:**
+- Modify: `src/components/operations/PlanetMapZoom.tsx` — обработчик колеса
+- Modify: `src/components/operations/BattleStageMap.tsx` — `overflow-hidden` у плашки
+- Modify: `src/components/operations/ParticipantsTable.tsx` — `scope="col"` у `<th>`
+- Modify: `src/lib/operations-meta.ts` — только docstring (чек-лист запуска)
+- Test: `src/__tests__/components/operations/PlanetMapZoom.test.tsx` (+3 `it`), `src/__tests__/lib/operations-registry.test.ts` (+1 `it`), `e2e/operations.spec.ts` (+`beforeEach`, +1 `test`)
+- Docs: `CLAUDE.md`, `docs/superpowers/specs/2026-12-13-operations-game-campaigns-design.md`, `docs/superpowers/plans/2026-12-13-operations-game-campaigns.md`
+
+**Что чиним и почему (номера — из отчёта финального ревью):**
+- Important 1 — рецепт запуска в документации неполный: при запуске (или раньше, с приходом почты) краснеют юнит-тест `operations-meta`, юнит-тест `operations-content` и e2e правил.
+- Important 2 — `noindex` пяти страниц никак не проверен тестом.
+- Important 3 — зум колесом: фиксированный шаг на событие; трекпад шлёт десятки мелких событий, и жест прыгает к потолку. Заодно закрывает мелочь «`deltaY === 0` зумит».
+- Minor 5 — JSON кампании правят руками на каждом этапе, а приведение `as unknown as Operation` не проверяет форму: добавляем тест целостности сида.
+- Minor 12/13 — расхождение спеки с реализацией после полировки; отсутствие указателя на генератор `rules.md`; `scope="col"`; `overflow-hidden`.
+
+**НЕ трогать Приложения А, Б, В спеки** — от них зависит генератор `rules.md`.
+
+#### Шаг 1. Тесты (сначала красные)
+
+1a. `src/__tests__/components/operations/PlanetMapZoom.test.tsx` — сразу после строки
+
+```ts
+const transform = () => screen.getByTestId('planet-map-image').getAttribute('style') ?? '';
+```
+
+добавить:
+
+```ts
+const scaleOf = () => Number(/scale\(([^)]+)\)/.exec(transform())![1]);
+```
+
+и последними блоками внутри `describe('PlanetMapZoom', …)` (после теста «сброс возвращает исходный вид»):
+
+```tsx
+  it('трекпад: много мелких событий дают тот же зум, что один щелчок мыши', () => {
+    render(<PlanetMapZoom {...PROPS} />);
+    const frame = screen.getByTestId('planet-map-frame');
+
+    // жест трекпада: четыре события по −25 px вместо одного по −100 px
+    for (let i = 0; i < 4; i += 1) {
+      fireEvent.wheel(frame, { clientX: 400, clientY: 225, deltaY: -25 });
+    }
+
+    expect(scaleOf()).toBeCloseTo(1.25, 10);
+  });
+
+  it('горизонтальная прокрутка (deltaY = 0) не меняет масштаб', async () => {
+    const user = userEvent.setup();
+    render(<PlanetMapZoom {...PROPS} />);
+    await user.click(screen.getByTestId('map-zoom-in'));
+    expect(scaleOf()).toBe(1.25);
+
+    fireEvent.wheel(screen.getByTestId('planet-map-frame'), { clientX: 400, clientY: 225, deltaX: 40, deltaY: 0 });
+
+    expect(scaleOf()).toBe(1.25);
+  });
+
+  it('deltaMode = 1 (строки, Firefox): строка считается за 16 px', () => {
+    render(<PlanetMapZoom {...PROPS} />);
+
+    fireEvent.wheel(screen.getByTestId('planet-map-frame'), { clientX: 400, clientY: 225, deltaY: -3, deltaMode: 1 });
+
+    expect(scaleOf()).toBeCloseTo(Math.pow(1.25, 0.48), 12);
+  });
+```
+
+1b. `src/__tests__/lib/operations-registry.test.ts` — в конец файла (новый `describe`):
+
+```ts
+
+describe('operations-registry: целостность сида (JSON правят руками на каждом этапе)', () => {
+  it('id этапов уникальны, defaultStageId ведёт на этап с картой, стороны участников допустимы', () => {
+    for (const operation of getAllOperations()) {
+      const ids = operation.stages.map((s) => s.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(getStage(operation, operation.defaultStageId)?.map).toBeTruthy();
+      for (const participant of operation.participants) {
+        expect(['polaris', 'protectorate', 'draw']).toContain(participant.side);
+      }
+    }
+  });
+});
+```
+
+1c. Run: `npx jest src/__tests__/components/operations/PlanetMapZoom.test.tsx src/__tests__/lib/operations-registry.test.ts`
+
+Expected: PlanetMapZoom — 2 failed (трекпад: старый код даст `1.25^4 = 2.44…`; строки: старый код игнорирует величину), 5 passed; registry — 11 passed (тест целостности сразу зелёный: он охраняет будущие правки JSON, RED-фазы у него нет).
+
+#### Шаг 2. Обработчик колеса — `src/components/operations/PlanetMapZoom.tsx`
+
+было:
+```ts
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = frame.getBoundingClientRect();
+      setView((v) =>
+        zoomAround(
+          v,
+          e.deltaY < 0 ? v.scale * STEP : v.scale / STEP,
+          { x: e.clientX - rect.left, y: e.clientY - rect.top },
+          { width: rect.width, height: rect.height },
+        ),
+      );
+    };
+```
+стало:
+```ts
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaY === 0) return; // горизонтальная прокрутка — не зум
+      e.preventDefault();
+      const rect = frame.getBoundingClientRect();
+      // Мышь шлёт одно событие на «щелчок» (≈100 px), трекпад — десятки мелких:
+      // непрерывный множитель, чтобы жест трекпада не прыгал к потолку. Строки
+      // (deltaMode = 1, Firefox) считаем за 16 px.
+      const delta = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+      setView((v) =>
+        zoomAround(
+          v,
+          v.scale * Math.pow(STEP, -delta / 100),
+          { x: e.clientX - rect.left, y: e.clientY - rect.top },
+          { width: rect.width, height: rect.height },
+        ),
+      );
+    };
+```
+
+Run: `npx jest src/__tests__/components/operations/PlanetMapZoom.test.tsx`
+Expected: 7 passed.
+
+#### Шаг 3. Две мелочи в разметке
+
+3a. `src/components/operations/BattleStageMap.tsx`:
+было `<TacticalFrame stripes className="flex aspect-[5/3] items-center justify-center px-5">`
+стало `<TacticalFrame stripes className="flex aspect-[5/3] items-center justify-center overflow-hidden px-5">`
+
+3b. `src/components/operations/ParticipantsTable.tsx`: у всех четырёх `<th>` добавить `scope="col"` сразу после `<th`:
+`<th className="py-2 pr-2 font-normal">` → `<th scope="col" className="py-2 pr-2 font-normal">` (три вхождения) и
+`<th className="py-2 font-normal hidden md:table-cell">` → `<th scope="col" className="py-2 font-normal hidden md:table-cell">`.
+
+Run: `npx jest src/__tests__/components/operations` → 18 passed (BattleStageMap 5, OperationShell 1, OperationsHub 2, PlanetMapZoom 7, ParticipantsTable 3).
+
+#### Шаг 4. E2E — `e2e/operations.spec.ts`
+
+было:
+```ts
+test.describe('Игровые Кампании: скрыто до запуска', () => {
+  test('на лендинге нет входа в раздел', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+
+    await expect(page.locator('a[href^="/operations"]')).toHaveCount(0);
+  });
+
+});
+```
+стало:
+```ts
+test.describe('Игровые Кампании: скрыто до запуска', () => {
+  test.beforeEach(async ({ page }) => {
+    await clearStorage(page);
+  });
+
+  test('на лендинге нет входа в раздел', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+
+    await expect(page.locator('a[href^="/operations"]')).toHaveCount(0);
+  });
+
+  test('все пять страниц раздела закрыты от индексации', async ({ page }) => {
+    for (const path of ['/operations', CERBER, `${CERBER}/rules`, `${CERBER}/map`, `${CERBER}/players`]) {
+      await page.goto(path);
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    }
+  });
+});
+```
+
+Прогон локально — протокол тот же, что в задаче 11, с одним уточнением по остановке:
+
+1. `ss -ltnH 'sport = :3001' | wc -l` и `curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://localhost:3001/` — порт должен быть свободен (curl выходит с кодом 7). Если там чужой сервер — остановиться и сообщить.
+2. Запустить сервер **отдельной фоновой командой**: `timeout 900 npm run dev:e2e` (упадёт сам через 15 минут).
+3. Прогреть маршруты циклом curl (как в плане), все — 200.
+4. `npx playwright test e2e/operations.spec.ts` — Expected: **12 passed**.
+5. Остановить сервер **по PID**, не по имени: `pid=$(ss -ltnpH 'sport = :3001' | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2)`; далее вверх по цепочке родителей (`ps -o ppid= -p <pid>`), пока cmdline процесса — это `next-server`, `node …/.bin/next dev`, `sh -c … next dev`, `npm run dev:e2e` или `timeout 900 …`; перед каждым `kill -9` сохранять ppid. **Запрещено** `pkill -f next` и любые команды, ищущие текст «next dev» в командных строках: они сматчат собственный шелл и убьют его. `lsof -ti:3001` в этом окружении слеп — использовать `ss`. После — убедиться, что порт свободен.
+
+#### Шаг 5. Документация
+
+5a. `src/lib/operations-meta.ts` — заменить docstring целиком.
+
+было:
+```ts
+/**
+ * Метаданные страниц раздела «Игровые Кампании».
+ *
+ * ДО ЗАПУСКА раздел скрыт (решение владельца 2026-12-13): нет входа с лендинга и
+ * нет строк в sitemap; `noindex` держит страницы вне поисковой выдачи, даже если
+ * кто-то поделится прямой ссылкой. Запуск = убрать `robots` здесь, добавить модуль
+ * на лендинге и строки в sitemap.ts (+ обновить e2e «скрыто до запуска»).
+ *
+ * OG собирается через pageOpenGraph — голый `{ title, description }` заменил бы
+ * набор layout целиком и слетел бы og:image.
+ */
+```
+стало:
+```ts
+/**
+ * Метаданные страниц раздела «Игровые Кампании».
+ *
+ * ДО ЗАПУСКА раздел скрыт (решение владельца 2026-12-13): нет входа с лендинга и
+ * нет строк в sitemap; `noindex` держит страницы вне поисковой выдачи, даже если
+ * кто-то поделится прямой ссылкой.
+ *
+ * Запуск — мини-PR по этому чек-листу (иначе краснеет CI):
+ * 1. Убрать `robots` здесь и тест «до запуска … noindex» в `operations-meta.test.ts`.
+ * 2. Строки в `sitemap.ts` — и снять охрану «раздела нет в sitemap» в том же тесте.
+ * 3. Модуль на лендинге; обновить e2e «на лендинге нет входа» и e2e «все пять страниц
+ *    закрыты от индексации» (`operations.spec.ts`, «скрыто до запуска»).
+ * 4. Почта в `rules.md`: правка Приложения Б.37 спеки → перегенерировать `rules.md`
+ *    (генератор — план, Task 3 Step 3) → обновить юнит-тест `operations-content`
+ *    и e2e страницы правил (оба ждут «адрес появится позже»). Может прийти раньше запуска.
+ * 5. (опционально) событие `campaign_open`.
+ *
+ * OG собирается через pageOpenGraph — голый `{ title, description }` заменил бы
+ * набор layout целиком и слетел бы og:image.
+ */
+```
+
+5b. `CLAUDE.md`, два вхождения:
+- `| Game campaigns (Игровые Кампании) | \`operations.spec.ts\` | 11 |` → `… | 12 |`
+- в абзаце «**Игровые Кампании (`/operations`)**» заменить предложение
+
+  `Запуск = модуль на лендинге + строки в sitemap + убрать \`robots\` (+ обновить e2e «скрыто до запуска» в \`operations.spec.ts\`).`
+
+  на
+
+  `Запуск — по чек-листу в docstring \`operationMetadata()\` (\`src/lib/operations-meta.ts\`): снять \`robots\`, строки в sitemap, модуль на лендинге, почта в \`rules.md\`; при этом переворачиваются юнит-тесты \`operations-meta\` / \`operations-content\` и e2e «скрыто до запуска». \`rules.md\` руками не редактировать: он генерируется из Приложений А.2 + Б спеки (генератор — план, Task 3 Step 3; \`--check\` → \`IDENTICAL\`).`
+
+5c. Спека `docs/superpowers/specs/2026-12-13-operations-game-campaigns-design.md` (Приложения А/Б/В не трогать):
+
+- (блок «Тесты») заменить всё от строки `**Юнит — 44 теста, 9 файлов:**` до конца абзаца, кончающегося `щипок — проверка на устройстве.`, на:
+
+```
+**Юнит — 49 тестов, 9 файлов:**
+- `lib/operations-registry.test.ts` (11) — сид, hit/miss, `operationParams`, 6 этапов (карта
+  только у Этап.1), инфоблоки, все картинки из JSON лежат в `public/`, сортировка участников,
+  строки — дословно, целостность сида (id этапов уникальны, `defaultStageId` ведёт на этап
+  с картой, стороны участников допустимы).
+- `lib/operations-content.test.ts` (7) — sync-фронтматтер, miss → null, структура `rules.md`,
+  правки внесены, исходных опечаток нет, спорные места не тронуты.
+- `lib/operations-meta.test.ts` (3) — `noindex`, canonical + OG, охрана «раздела нет в sitemap»
+  (прямой вызов `sitemap()`: в `next dev` `/sitemap.xml` отдаёт 500).
+- `lib/map-zoom.test.ts` (10) — clampScale [1,4] и NaN; пределы сдвига; зум к курсору; щипок.
+- `components/operations/*` (18) — хаб 2 (карточка + заглушки), вкладки этапов 5 («машина
+  времени», пунктир ненаступивших), оболочка подстраниц 1, карта 7 (кнопки; колесо: щелчок,
+  жест трекпада, горизонталь, строки; сброс), ведомость участников 3.
+
+**E2E `e2e/operations.spec.ts` — 12 тестов:** хаб 2, кампания 3, карта 2 (зум кнопками и
+колесом, перетаскивание), участники 1, «скрыто до запуска» 2 (нет входа с лендинга; все пять
+страниц с `noindex`), мобайл 375px 2. Жесты — только e2e (jsdom без `PointerEvent`); щипок —
+проверка на устройстве.
+```
+
+- (блок «UI», пункт про «Сектор атаки») заменить шесть строк, начинающиеся `- Блок «Сектор атаки»: заголовок \`sectorHeading\`, карта текущего этапа (по умолчанию` и кончающиеся `списком под картой (сейчас пусто — поле готово).`, на:
+
+```
+- Блок «Сектор атаки»: заголовок `sectorHeading`, карта текущего этапа (по умолчанию
+  Этап.1) в рамке; под картой в строку табы «Этап.1…Этап.5, Финал» (`flex-wrap`,
+  mono-метки, активный подсвечен). Этапы без карты — пунктирной рамкой и тише: видно, где
+  кампания сейчас. Клик по этапу без карты — плашка `timeMachineMessage` на месте карты:
+  поле диагональной штриховки с угловыми скобками в той же пропорции 5:3, что карта, —
+  вкладки под ней не прыгают. Клик по этапу с картой — карта меняется. `modifiers[]` этапа
+  рендерятся списком под картой (сейчас пусто — поле готово).
+```
+
+- `: арка-картинка + заголовок + текст +` → `: картинка 8:5 + заголовок + текст +`
+- `таблица в стиле \`RatingTable\` (туры-фреймы, mono-цифры):` → `таблица в стиле \`RatingTable\` (mono-цифры; без рамок туров):`
+- в разделе про карту планеты после подстроки `кнопки + / − / «Сброс» как тач-фоллбек.` (вхождение единственное) добавить в той же строке: ` Подсказка под кнопками — обычным предложением. Колесо: непрерывный множитель \`1.25^(−Δ/100)\` (Δ в px; строки Firefox — за 16 px), чтобы жест трекпада не прыгал к потолку; горизонтальная прокрутка не зумит.`
+- после предложения `«НАРИСОВАТЬ» / «ПРИДУМАТЬ» — это заполнители; замена = новый файл с тем же именем.` добавить: ` Карты этапов — 5:3 (2000×1200): под эту пропорцию подогнана плашка «машина времени»; карта иного размера в \`stages[].map\` сломает «вкладки не прыгают».`
+- после `страницах (\`operationMetadata()\` — при запуске \`robots\` снимается в одном месте).` добавить: ` \`noindex\` всех пяти страниц охраняет e2e-тест. Полный чек-лист запуска — в docstring \`operationMetadata()\` (\`src/lib/operations-meta.ts\`).`
+
+5d. План `docs/superpowers/plans/2026-12-13-operations-game-campaigns.md`:
+- строку, начинающуюся `**При исполнении добавлен шаг 10b**`, заменить целиком на:
+  `**При исполнении добавлены шаги 10b и 13** (10b — дизайн-полировка по чек-листу \`frontend-design\` после задачи 10; 13 — волна правок по финальному ревью ветки): итог — 49 юнит-тестов и 12 e2e.`
+- `- Produces: 11 тестов (2 хаб, 3 кампания, 2 карта, 1 участники, 1 «скрыто до запуска», 2 мобайл).` → той же строкой + ` (после Task 13 — 12: добавлен тест \`noindex\`).`
+- `Expected: \`11 passed\`.` → `Expected: \`11 passed\` (после Task 13 — \`12 passed\`).`
+- в строке Task 12 Step 4 заменить хвост `Новые юнит-тесты: 10 (registry) + 7 (content) + 3 (meta + охрана sitemap) + 10 (map-zoom) + 2 (hub) + 5 (stage map) + 1 (shell) + 4 (zoom) + 3 (table) = **45**.` на `Новые юнит-тесты: 11 (registry) + 7 (content) + 3 (meta + охрана sitemap) + 10 (map-zoom) + 2 (hub) + 5 (stage map) + 1 (shell) + 7 (zoom) + 3 (table) = **49** (после Task 13; на момент задачи — 45).`
+- в блоке old/new задачи 12 Step 3 строку `| Game campaigns (Игровые Кампании) | \`operations.spec.ts\` | 11 |` (та, что в `new:`) → `… | 12 |`; в таблице «Финальная приёмка» `| 11 passed |` → `| 12 passed |`.
+- перед заголовком `## Финальная приёмка` вставить раздел `### Task 13: Волна правок по финальному ревью (добавлено при исполнении)` с телом — содержимым этого брифа (шаги 1–7, без первой строки-заголовка).
+
+#### Шаг 6. Проверка
+
+```bash
+npx jest src/__tests__/lib src/__tests__/components/operations   # все зелёные; тесты раздела: 11+7+3+10+18 = 49
+npm run validate                                                   # exit 0: 171 набор / 1931 тест
+npx next lint --file src/components/operations/PlanetMapZoom.tsx --file src/components/operations/BattleStageMap.tsx --file src/components/operations/ParticipantsTable.tsx --file src/lib/operations-meta.ts --file src/__tests__/components/operations/PlanetMapZoom.test.tsx --file src/__tests__/lib/operations-registry.test.ts --file e2e/operations.spec.ts
+```
+
+Сверка генератора (спека правилась — убедиться, что приложения не задеты): извлечь скрипт из блока `cat > /tmp/bp-gen-rules.py <<'PY' … PY` плана (Task 3, Step 3) в `/tmp/bp-gen-rules.py` и выполнить
+`python3 /tmp/bp-gen-rules.py --check src/content/operations/cerber/rules.md` → `IDENTICAL`, код 0.
+
+Числа в документации (49 / 12 / 1931) обязаны совпасть с фактическим выводом; если не совпали — остановиться и сообщить, какое число получилось.
+
+#### Шаг 7. Коммиты (два, только именованные пути)
+
+```bash
+git add src/components/operations/PlanetMapZoom.tsx src/components/operations/BattleStageMap.tsx src/components/operations/ParticipantsTable.tsx src/__tests__/components/operations/PlanetMapZoom.test.tsx src/__tests__/lib/operations-registry.test.ts e2e/operations.spec.ts
+git commit -m "fix(operations): по финальному ревью — зум колеса для трекпада, noindex под охраной e2e, целостность сида
+
+Колесо: непрерывный множитель 1.25^(-Δ/100) вместо фиксированного шага — жест трекпада
+больше не прыгает к потолку; строки Firefox — за 16 px; горизонтальная прокрутка не зумит.
+E2E: все пять страниц закрыты от индексации до запуска. Юнит-тест целостности сида
+(JSON кампании правят руками). scope=\"col\" у таблицы, overflow-hidden у плашки.
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>"
+```
+
+```bash
+git add src/lib/operations-meta.ts CLAUDE.md docs/superpowers/specs/2026-12-13-operations-game-campaigns-design.md docs/superpowers/plans/2026-12-13-operations-game-campaigns.md
+git commit -m "docs(operations): чек-лист запуска и указатель на генератор rules.md; спека и план — итоговые состояния и счётчики
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>"
+git log --oneline -2; git status --short | grep -v '^??'
+```
+
+---
+
 ## Финальная приёмка
 
 | # | Что проверяем | Как | Ожидание |
 |---|---|---|---|
 | 1 | Типы, линт, юнит-тесты | `npm run validate` | Всё зелёное |
-| 2 | E2E раздела | `npx playwright test e2e/operations.spec.ts` (свой сервер на :3001) или CI | 11 passed |
+| 2 | E2E раздела | `npx playwright test e2e/operations.spec.ts` (свой сервер на :3001) или CI | 12 passed |
 | 3 | Раздел скрыт | Открыть `/` — нет ссылки на `/operations`; в HTML страниц `<meta name="robots" content="noindex, follow">`; «sitemap без `/operations`» охраняет юнит-тест (в dev `/sitemap.xml` отдаёт 500) | Всё так |
 | 4 | Хаб | `/operations`: три карточки в ряд на десктопе, стопкой на 375px; hover на Цербере «проявляет» картинку | Как референс `planet-cerber-half-primer.jpg` |
 | 5 | Кампания | `/operations/cerber`: карта Этап.1, вкладки под ней, «Этап.3» → «машина времени», три «Изучить» | По ТЗ |
