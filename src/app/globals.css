@@ -1198,6 +1198,29 @@ button, a, input, select, textarea {
   margin-right: 0.35em;
 }
 
+/* Списки в правилах игровых кампаний (/operations/<id>/rules): preflight сбрасывает
+   маркеры, а текст заказчика опирается на нумерацию (требования к отчёту 1–7). */
+.history-body.operation-rules ul,
+.history-body.operation-rules ol {
+  padding-left: 1.5rem;
+}
+.history-body.operation-rules ul {
+  list-style: disc;
+}
+.history-body.operation-rules ol {
+  list-style: decimal;
+}
+.history-body.operation-rules li {
+  padding-left: 0.25rem;
+}
+.history-body.operation-rules li + li {
+  margin-top: 0.4em;
+}
+.history-body.operation-rules li::marker {
+  color: #ea580c;
+  font-family: var(--font-ibm-mono), monospace;
+}
+
 /* Drop cap on the first paragraph of CHRONICLE chapters (no group).
    initial-letter where supported, float::first-letter fallback. */
 .history-dropcap > p:first-of-type::first-letter {
