@@ -31,8 +31,10 @@
 
 1. **Часть сайта**, статический экспорт, данные в git (тот же поток, что «Турниры» и миссии).
 2. **Гибрид markdown + JSON**: длинные документы (правила) — `src/content/operations/*.md`
-   через gray-matter + remark по паттерну `campaigns.ts` (динамический импорт remark;
-   юнит-тесты — только sync-часть); структурные данные (этапы, участники) — JSON + реестр.
+   через gray-matter и общий санитизирующий конвейер `campaigns.ts`
+   (`renderMarkdownToSanitizedHtml`: remark → remark-rehype → rehype-sanitize →
+   rehype-stringify; динамический импорт — юнит-тесты только sync-части); структурные
+   данные (этапы, участники) — JSON + реестр.
 3. **Маршрут `/operations`** — `/campaigns` занят «Хрониками войн», вложенность конфликтовала
    бы с их slug-ами. Хаб `/operations`, кампания `/operations/cerber`, страницы
    `/operations/cerber/{rules,map,players}`.
@@ -40,8 +42,15 @@
    владелец выбрал замену). Вертикальная надпись — `writing-mode`.
 5. **Хаб-заглушки «на будущее»** (2 серые планеты с «?») — захардкожены в компоненте хаба как
    декор; при появлении будущих кампаний хаб рендерит их из данных, остаток заглушек — декором.
-6. **Публичность**: раздел собран и доступен по прямой ссылке, но **без модуля на лендинге и
-   без строк в `sitemap.ts`** до запуска. Запуск = отдельный мини-PR (см. «Фаза запуска»).
+6. **Публичность**: раздел собран и доступен по прямой ссылке, но **без модуля на лендинге,
+   без строк в `sitemap.ts` и с `robots: noindex`** до запуска. Запуск = отдельный мини-PR
+   (см. «Фаза запуска»).
+9. **Уточнения при планировании** (2026-12-13, план прогнан в одноразовом worktree):
+   `noindex` — иначе поисковики проиндексируют страницы по чужим ссылкам; сторона участника
+   названа фракцией приложения (`polaris`, не «imperium»); `rules.md` генерируется из
+   Приложений А.2 + Б скриптом, а не набирается руками; спискам правил возвращены маркеры
+   и нумерация; охрана «раздела нет в sitemap» — юнит-тестом (в `next dev` `/sitemap.xml`
+   отдаёт 500).
 7. Аналитика: новых событий в этой фазе нет (`campaign_open` — кандидат на фазу запуска).
 8. **Тексты — дословно** (заказ Артёма): правим только очевидные ошибки из Приложения Б;
    грамматически спорные фрагменты не переписываем — уточняем у автора (Приложение В).
@@ -109,25 +118,30 @@
   "infoBlocks": [
     { "key": "rules",   "title": "Правила",       "image": "/images/operations/planet-rules.jpg",
       "text": "Командир, здесь вы можете прочесть краткий брифинг и правила данной Игровой Кампании" },
-    { "key": "map",     "title": "Карта Планеты", "image": "/images/operations/planet-map.png",
+    { "key": "map",     "title": "Карта Планеты", "image": "/images/operations/planet-map.jpg",
       "text": "Командир, вы можете в любой момент детально изучить карту планеты" },
     { "key": "players", "title": "Участники",     "image": "/images/operations/planet-players.jpg",
       "text": "Командир, если мы примем участие в данной битве, наши имена попадут в историю" }
   ],
   "mapPage": {
+    "title": "Карта Планеты",
     "intro": "К нам в руки попала карта этой планеты, кропотливо и с любовью нарисованная каким-то неизвестным художником. Здесь обозначены все города, шахты, основные дороги и особые географические особенности",
     "image": "/images/operations/map-cerber.jpg",
+    "width": 3200, "height": 1800,        // пропорции рамки до загрузки файла
     "video": null                            // iframe-слот (VK/YouTube) когда автор пришлёт
   },
   "playersPage": {
+    "title": "Участники",
     "intro": "Любой, кто одержал победу или был сражен хотя бы раз, — навсегда останется в истории. Мы не забудем никогда наших доблестных командиров! Ура, ура, ура!"
   },
   "participants": []                         // стартово пусто
 }
 ```
 
-Участник (схема на рост): `{ "name": "…", "battles": 4, "side": "imperium" | "protectorate" | "draw", "note": "…" | null }`.
-`side: "draw"` рендерится текстом «ничья», остальные — иконкой `logo-imper.png` / `logo-prot.png`.
+Участник (схема на рост): `{ "name": "…", "battles": 4, "side": "polaris" | "protectorate" | "draw", "note": "…" | null }`
+(сторона названа фракцией приложения: `polaris` = Империя «Полярис»).
+`side: "draw"` рендерится текстом «ничья», остальные — иконкой `logo-imper.png` /
+`logo-prot.png` с подписью «Империя» / «Протекторат».
 Таблица сортируется по `battles` по убыванию. Подписи колонок: Игрок / Боёв сыграно /
 Чаще побеждал за / Примечание (в примечании — титулы позже).
 
@@ -140,35 +154,48 @@ href мини-блоков выводится из `key`: `/operations/${id}/${k
 (и В — после ответа автора). Структура: обращение, список, `## Как начать бой?`, `## Отчет`,
 `## Какова цель?`.
 Фронтматтер: `title: "Правила кампании «Битва за планету Цербер»"`. Вместо почты — строка
-«адрес появится позже» (заменится одной правкой md). Рендер в HTML динамическим импортом
-`remark`/`remark-gfm`/`remark-html` (паттерн campaigns.ts, Jest-совместимость).
+«адрес появится позже» (заменится одной правкой md). Рендер в HTML — общий
+`renderMarkdownToSanitizedHtml` из `campaigns.ts` (в проекте нет `remark-html`);
+типографика — `ChapterBody` + классы `campaign-body operation-rules`.
+
+Файл не набирается руками: он генерируется из Приложений А.2 + Б скриптом из плана
+реализации (каждая строка «было» обязана встретиться в исходнике ровно один раз).
 
 ### Реестр и лоадер
 
-- `src/lib/operation-types.ts` — `Operation`, `OperationStage`, `InfoBlock`, `Participant`.
+- `src/lib/operation-types.ts` — `Operation`, `OperationStage`, `OperationInfoBlock`,
+  `OperationMapPage`, `OperationParticipant`.
 - `src/lib/operations-registry.ts` — compile-time import JSON, типизация через
   `as unknown as` (гочча union-типов как в missions-registry). Доступ:
-  `getAllOperations()`, `getOperation(id)`, `getStage(operation, stageId)`,
-  `getSortedParticipants(operation)`.
+  `getAllOperations()`, `getOperation(id)`, `operationParams()` (для `generateStaticParams`
+  всех `[id]`-страниц), `getStage(operation, stageId)`, `getSortedParticipants(operation)`.
 - `src/lib/operations-content.ts` — md-лоадер по паттерну campaigns.ts:
-  sync-реестр фронтматтеров + async `getOperationRules(id)` (динамический import remark).
+  `getOperationRulesMeta(id)` (sync, Jest-safe) + async `getOperationRules(id)` через
+  `renderMarkdownToSanitizedHtml`.
+- `src/lib/operations-meta.ts` — `operationMetadata({ title, description, path })`: canonical,
+  полный OG-набор (`pageOpenGraph`) и `robots: noindex` до запуска — одна точка, где noindex
+  снимается при запуске.
+- `src/lib/map-zoom.ts` — чистая математика зума (`clampScale`, `clampOffset`, `zoomAround`,
+  `pinchScale`).
 
 ## Ассеты (`public/images/operations/`)
 
-Оптимизация из `files.zip` (суммарный бюджет < 5 МБ):
+Оптимизация из `files.zip` (итог ≈ 2,1 МБ на 10 файлов; бюджет < 5 МБ):
 
 | Файл | Источник | Действие |
 |---|---|---|
-| `planet-cerber-half.jpg` | planet-cerber-half.jpg (1304×2048, 1.1 МБ) | пережать q85 |
-| `planet-cerber-logo.jpg` | planet-cerber-logo.jpg (2048×1152) | → 900px по ширине |
-| `battle-map-stage1.jpg` | platet-cerber-battle-map1.png (3500×2100, 12.8 МБ) | → 2000px JPG q85 |
-| `map-cerber.jpg` | map-cerber.png (7680×4320, 35 МБ) | → 2400px JPG q85 |
+| `planet-cerber-half.jpg` | planet-cerber-half.jpg (1304×2048, 1.1 МБ) | → 820px JPG q85 (156 КБ) |
+| `planet-cerber-logo.jpg` | planet-cerber-logo.jpg (2048×1152) | → 600px JPG q85 (39 КБ) |
+| `battle-map-stage1.jpg` | platet-cerber-battle-map1.png (3500×2100, 12.8 МБ) | → 2000px JPG q85 (512 КБ) |
+| `map-cerber.jpg` | map-cerber.png (7680×4320, 35 МБ) | → 3200px JPG q82 (922 КБ) — чтобы на максимуме 4× не было мыла |
 | `planet-rules.jpg` / `planet-players.jpg` | арты блоков | → 800px по ширине |
-| `planet-map.png` | planet-map.png (700×460) | как есть |
-| `logo-imper.png` / `logo-prot.png` | лого фракций (1088×621 / 799×833) | → 128px по высоте, PNG |
-| `planet-unknown-half.jpg` | planet-unknown-half.jpg | пережать q85 |
+| `planet-map.jpg` | planet-map.png (700×460, 356 КБ) | → JPG q85 (52 КБ) — миниатюра блока «Карта Планеты» |
+| `logo-imper.png` / `logo-prot.png` | лого фракций (1088×621 / 799×833) | обрезка по альфе → 128px по высоте, PNG (37 / 23 КБ) |
+| `planet-unknown-half.jpg` | planet-unknown-half.jpg (1315×2036) | → 820px JPG q85 (138 КБ) |
 
-Разовая обработка PIL (в духе tools/standardize_images.py), скрипт в коммит не обязателен.
+Разовая обработка PIL (скрипт — в плане реализации, в коммит не входит; исходники 65 МБ в git
+не попадают). Картинки блоков «Правила» и «Участники» в описании заказчика помечены
+«НАРИСОВАТЬ» / «ПРИДУМАТЬ» — это заполнители; замена = новый файл с тем же именем.
 
 ## UI
 
@@ -228,7 +255,8 @@ military-*. Без скруглений. Кнопки/цели ≥ 44px.
 
 ## Публичность и фаза запуска (отдельный мини-PR)
 
-Сейчас: нет модуля на лендинге, нет строк в `sitemap.ts`, метаданные страниц обычные.
+Сейчас: нет модуля на лендинге, нет строк в `sitemap.ts`, `robots: noindex` на всех пяти
+страницах (`operationMetadata()` — при запуске `robots` снимается в одном месте).
 При запуске (владелец объявит): модуль «КАМПАНИИ · выбор поля боя и правила участия» в
 модульную строку лендинга по образцу `TournamentsModule` (+ в состояние активного боя),
 строки в `sitemap.ts`, почта в rules.md, событие `campaign_open` (опционально),
@@ -236,26 +264,26 @@ military-*. Без скруглений. Кнопки/цели ≥ 44px.
 
 ## Тесты
 
-**Юнит:**
-- `operations-registry.test.ts` — getAllOperations/getOperation, cerber присутствует;
-  6 этапов, только Этап.1 имеет карту, остальные `null`; getSortedParticipants сортирует
-  по battles по убыванию; unknown id → undefined.
-- `map-zoom.test.ts` — clampScale режет [1,4]; zoomAround сохраняет точку под курсором;
-  pinchScale от расстояния пальцев.
+**Юнит — 44 теста, 9 файлов:**
+- `lib/operations-registry.test.ts` (10) — сид, hit/miss, `operationParams`, 6 этапов (карта
+  только у Этап.1), инфоблоки, все картинки из JSON лежат в `public/`, сортировка участников,
+  строки — дословно.
+- `lib/operations-content.test.ts` (7) — sync-фронтматтер, miss → null, структура `rules.md`,
+  правки внесены, исходных опечаток нет, спорные места не тронуты.
+- `lib/operations-meta.test.ts` (3) — `noindex`, canonical + OG, охрана «раздела нет в sitemap»
+  (прямой вызов `sitemap()`: в `next dev` `/sitemap.xml` отдаёт 500).
+- `lib/map-zoom.test.ts` (10) — clampScale [1,4] и NaN; пределы сдвига; зум к курсору; щипок.
+- `components/operations/*` (10) — хаб (карточка + заглушки), вкладки этапов и «машина
+  времени», оболочка подстраниц, кнопки/колесо/сброс карты, ведомость участников.
 
-**E2E `e2e/operations.spec.ts`** (сервер :3001, чистый localStorage не требуется —
-страницы публичные, но `dismissIntroIfShown` не нужен — интро только в /app):
-1. Хаб: заголовок, 3 карточки, Цербер — ссылка, серые — не ссылки.
-2. `/operations/cerber`: заголовок, интро, карта Этап.1 видна, все 6 табов в строке.
-3. Клик «Этап.3» → «машина времени»; клик «Этап.1» → карта вернулась, плашка исчезла.
-4. «Изучить» → rules (заголовок из md виден), map (рамка с картой есть), players
-   (пустое состояние).
-5. Мобайл-вьюпорт 375px: карточки стопкой, табы переносятся, таблица читаема.
+**E2E `e2e/operations.spec.ts` — 11 тестов:** хаб 2, кампания 3, карта 2 (зум кнопками и
+колесом, перетаскивание), участники 1, «скрыто до запуска» 1, мобайл 375px 2. Жесты —
+только e2e (jsdom без `PointerEvent`); щипок — проверка на устройстве.
 
-**Сверка текстов (разовая, при реализации):** word-diff `rules.md` и строк JSON против Приложения А —
-расхождения только строки Приложения Б.
+**Сверка текстов:** `rules.md` генерируется из Приложений А.2 + Б и сверяется тем же скриптом
+(`--check` → `IDENTICAL`); строки JSON зафиксированы юнит-тестом реестра.
 
-**Проверки перед завершением:** `npm run type-check`, `npm run test`; e2e — CI-only.
+**Проверки перед завершением:** `npm run validate`; e2e — CI или свой сервер на :3001.
 
 ## Риски / гоччи
 
@@ -271,6 +299,12 @@ military-*. Без скруглений. Кнопки/цели ≥ 44px.
 - **Тяжёлые исходники** (35 МБ png) не коммитить в public — только оптимизированные.
 - **Путь к картинкам** — через `GitHubPagesImage`/`BASE_PATH` (basePath сейчас `''`, но
   читать из константы, не хардкодить).
+- **`target: es5` без `downlevelIteration`**: итераторы (`Map.values()`) нельзя растягивать
+  спредом `[...]` — только `Array.from(...)`.
+- **Списки в `.history-body` без маркеров** (preflight): для правил заведён класс
+  `operation-rules` в `globals.css` — иначе пропадает нумерация требований к отчёту 1–7.
+- **`/sitemap.xml` в `next dev` отдаёт 500** (`output: 'export'`, metadata-роут) — содержимое
+  sitemap проверять юнит-тестом, не HTTP.
 
 ## Приложение А. Исходные тексты — дословно (из `opisanie.docx`)
 
