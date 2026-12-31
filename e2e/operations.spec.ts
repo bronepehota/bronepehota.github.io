@@ -96,7 +96,10 @@ test.describe('Игровые Кампании: кампания «Битва з
 
     await expect(page).toHaveURL(/\/operations\/cerber\/rules$/);
     await expect(page.getByRole('heading', { level: 2, name: /Как начать бой/ })).toBeVisible();
-    await expect(page.getByText('адрес появится позже')).toBeVisible();
+    // Ящик для отчётов заказчика — рабочая ссылка mailto (санитайзер её пропускает).
+    const mail = page.getByRole('link', { name: 'BP.OPER.CERBER@BK.RU' });
+    await expect(mail).toBeVisible();
+    await expect(mail).toHaveAttribute('href', 'mailto:BP.OPER.CERBER@BK.RU');
 
     // Требования к отчёту пронумерованы (1–7) — как в тексте заказчика.
     await expect(page.locator('article ol')).toHaveCSS('list-style-type', 'decimal');
